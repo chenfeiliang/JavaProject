@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn clean:*)",
+      "Bash(reg query:*)",
+      "Bash(find . -name *Selenium* -o -name *selenium*)",
+      "WebFetch(domain:help.modelscope.cn)",
+      "WebSearch",
+      "Bash(cd /d E:ideaworkJavaProjectModelTransferplatform)",
+      "Bash(mvn test-compile:*)",
+      "Bash(javac -cp \"lib/*;target/classes\" src/test/java/com/example/transfer/ModelScopeDirectTest.java)",
+      "Bash(javac -encoding UTF-8 -cp \"lib/*;target/classes\" src/test/java/com/example/transfer/ModelScopeDirectTest.java)",
+      "Bash(javac SimpleModelScopeTest2.java)",
+      "Bash(java SimpleModelScopeTest2)",
+      "Bash(javac SimpleModelScopeTest3.java)",
+      "Bash(java SimpleModelScopeTest3)",
+      "Bash(javac SimpleTestWithSystem.java)",
+      "Bash(java SimpleTestWithSystem)",
+      "Bash(dir logs:*)",
+      "Bash(javac -encoding UTF-8 src/test/java/com/example/transfer/ModelScopeDirectTest.java)",
+      "Bash(taskkill /F /FI \"WINDOWTITLE eq spring-boot*app*\")",
+      "Bash(javap -c target/classes/com/example/transfer/dto/ChatRequest.class)",
+      "Bash(dir targetclassescomexampletransferdto:*)",
+      "Bash(curl:*)",
+      "Bash(powershell \"Get-Content logs/model-transfer-platform.log -Tail 30\")",
+      "Bash(powershell \"Get-Content logs/model-transfer-platform.log | Select-String -Pattern '01:48:31.*收到|01:48:31.*完成|01:48:31.*response'\")",
+      "Bash(powershell -Command \"Get-Content logs/model-transfer-platform.log | Select-Object -Last 100\")",
+      "Bash(powershell -Command \"Get-Content logs/model-transfer-platform.log -Tail 50\")",
+      "Bash(powershell \"Get-Content logs/model-transfer-platform.log | Select-Object -Last 20\")",
+      "Bash(powershell \"Get-Content logs/model-transfer-platform.log | Select-Object -Last 30 | Select-Object -First 10\")",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8080)",
+      "Bash(powershell -Command \"Get-Content logs/model-transfer-platform.log -Tail 200 | Select-String -Pattern '01:54:.*Body:'\")"
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "targetModel": "gpt-3.5-turbo",
+  "targetUrl": "https://api.openai.com/v1/chat/completions",
+  "apiKey": ""
+}

@@ -1,0 +1,37 @@
+{
+  "mappings": [
+    {
+      "userModel": "glm-4-7",
+      "targets": [
+        {
+          "targetModel": "ark-code-latest",
+          "targetUrl": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+          "apiKey": "5250d239-db9f-4cfc-bc68-2f184ba7bedd"
+        },
+        {
+          "targetModel": "glm-4-7-251222",
+          "targetUrl": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+          "apiKey": "5250d239-db9f-4cfc-bc68-2f184ba7bedd"
+        }
+      ]
+    },{
+      "userModel": "qwen3.5",
+      "targets": [
+        {
+          "targetModel": "Qwen/Qwen3.5-35B-A3B",
+          "targetUrl": "https://api-inference.modelscope.cn/v1/chat/completions",
+          "apiKey": "ms-eefba3af-7b81-4ebf-a5ed-c638de41569f"
+        }
+      ]
+    },{
+      "userModel": "ark-code-latest",
+      "targets": [
+        {
+          "targetModel": "ark-code-latest",
+          "targetUrl": "https://ark.cn-beijing.volces.com/api/coding/v1/messages",
+          "apiKey": "5250d239-db9f-4cfc-bc68-2f184ba7bedd"
+        }
+      ]
+    }
+  ]
+}
