@@ -14,7 +14,7 @@ export class SpeechRecognition {
 
   init() {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      throw new Error('您的浏览器不支持语音识别功能')
+      throw new Error('您的浏览器不支持语音识别功能，请使用 Chrome 或 Safari 浏览器打开（微信内置浏览器不支持）')
     }
 
     const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition

@@ -392,7 +392,11 @@ const handleRecognitionResult = (finalText, interim) => {
 
 const handleRecognitionError = (error) => {
   console.error('语音识别错误:', error)
-  showToast('语音识别出错，请重试')
+  if (error === 'not-allowed') {
+    showToast('麦克风权限被拒绝，请检查浏览器权限和HTTPS设置')
+  } else {
+    showToast('语音识别出错，请使用 Chrome/Safari 浏览器打开')
+  }
   isRecording.value = false
 }
 
@@ -792,6 +796,7 @@ onUnmounted(() => {
 
 .app {
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   background: var(--bg-secondary);
   display: flex;
   flex-direction: column;
@@ -855,6 +860,8 @@ onUnmounted(() => {
   flex: 1;
   overflow-y: auto;
   margin-bottom: 12px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* 系统提示 */
