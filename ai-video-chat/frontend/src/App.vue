@@ -249,21 +249,33 @@ onMounted(async () => {
     })
   }
 
-  // 初始化服务
+  // 初始化服务 - 自动检测：优先原生Web Speech API，不支持则用云端ASR
   try {
+    // 尝试原生语音识别
     speechRecognition = new SpeechRecognition()
-    textToSpeech = new TextToSpeech()
-    chatService = new ChatService()
+    console.log('使用原生Web Speech API')
+  } catch (error) {
+    console.log('原生不支持，降级使用云端语音识别:', error.message)
+    try {
+      const { CloudSpeechRecognition } = await import('./api/asr-cloud')
+      speechRecognition = new CloudSpeechRecognition()
+      showToast('浏览器不支持原生语音识别，已切换云端识别')
+    } catch (cloudError) {
+      console.error('云端初始化也失败:', cloudError)
+      showToast('语音识别初始化失败')
+    }
+  }
 
-    // 设置回调
+  textToSpeech = new TextToSpeech()
+  chatService = new ChatService()
+
+  // 设置回调
+  if (speechRecognition) {
     speechRecognition.onResultText = handleRecognitionResult
     speechRecognition.onFinalResult = handleFinalRecognition
     speechRecognition.onError = handleRecognitionError
-    textToSpeech.onEnd = handleTTSEnd
-  } catch (error) {
-    console.error('服务初始化失败:', error)
-    showToast('部分功能初始化失败')
   }
+  textToSpeech.onEnd = handleTTSEnd
 
   // 检查HTTPS
   checkHTTPS()

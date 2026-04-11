@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [
     vue(),
     Components({
-      resolvers: [VantResolver({ importStyle: false })],
+      resolvers: [],
     }),
   ],
   server: {

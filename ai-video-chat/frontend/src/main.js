@@ -1,5 +1,10 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import Vant from 'vant'
+import { injectVantCSS } from './vant-css'
+
+// 注入Vant完整CSS（内联，不请求文件）
+injectVantCSS()
 
 // 内联基础CSS，避免nginx MIME类型错误
 const style = document.createElement('style')
@@ -23,4 +28,6 @@ body {
 `
 document.head.appendChild(style)
 
-createApp(App).mount('#app')
+const app = createApp(App)
+app.use(Vant)
+app.mount('#app')
