@@ -1,0 +1,11 @@
+{
+  "name": "ai-video-chat",
+  "version": "1.0.0",
+  "description": "AI英语对话练习 - 语音对话H5应用",
+  "scripts": {
+    "install:frontend": "cd frontend && npm install",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:frontend": "cd frontend && npm run build",
+    "preview:frontend": "cd frontend && npm run preview"
+  }
+}

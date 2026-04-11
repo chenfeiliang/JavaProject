@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(*)",
+      "Read(*)",
+      "Write(*)",
+      "Edit(*)",
+      "Glob(*)",
+      "Grep(*)",
+      "Agent(*)",
+      "AskUserQuestion(*)",
+      "Bash(npx *)",
+      "Bash(npx vite:*)",
+      "Bash(taskkill *)",
+      "Bash(netstat *)",
+      "Bash(npm *)"
+    ]
+  }
+}
