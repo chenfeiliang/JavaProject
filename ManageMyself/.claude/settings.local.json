@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir -p backend/src/main/java/com/manage)",
+      "Bash(mkdir -p backend/src/main/resources)",
+      "Bash(mkdir -p backend/src/test/java/com/manage)",
+      "Bash(mkdir -p frontend)",
+      "Bash(npm create:*)",
+      "Bash(npm install:*)",
+      "Bash(mvn clean:*)",
+      "Bash(mvnMvn spring-boot:run)",
+      "Bash(mvn:*)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill:*)"
+    ]
+  }
+}
