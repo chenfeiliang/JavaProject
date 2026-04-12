@@ -27,6 +27,18 @@ export default defineConfig({
             proxyReq.setHeader('Origin', 'https://ark.cn-beijing.volces.com')
           })
         }
+      },
+      // 语音识别 API 代理
+      '/api/asr': {
+        target: 'https://openspeech.bytedance.com/api/v2',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/asr/, ''),
+        configure: (proxy, options) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            // 确保 CORS headers 正确处理
+            proxyReq.setHeader('Origin', 'https://openspeech.bytedance.com')
+          })
+        }
       }
     }
   }

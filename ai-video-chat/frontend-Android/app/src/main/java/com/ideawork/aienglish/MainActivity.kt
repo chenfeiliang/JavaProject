@@ -3,6 +3,9 @@ package com.ideawork.aienglish
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -25,13 +28,56 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val messages = mutableListOf<Message>()
     private lateinit var chatService: ChatService
     private var speechRecognizer: SpeechRecognizer? = null
-    private var volcSpeechRecognizer: VolcSpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var currentLanguage: String = Locale.CHINA.toString() // "zh-CN" or "en-US"
     private var currentTopic: String = "日常对话"
     private var isRecording = false
-    private var useVolc = false
+    private var useSystemRecognizer = false
     private val REQUEST_RECORD_PERMISSION = 100
+
+    // Volcengine SAUC 流式语音识别
+    private var volcSaucClient: VolcSaucClient? = null
+    private var audioRecord: AudioRecord? = null
+    private var audioThread: Thread? = null
+    private val sampleRate = 16000
+    private val bufferSize = 2048 // 128ms at 16000Hz 16bit mono
+
+    // SAUC listener
+    private val saucListener = object : VolcSaucClient.SaucListener {
+        override fun onFinalResult(text: String) {
+            runOnUiThread {
+                if (!text.isNullOrEmpty()) {
+                    onRecognitionComplete(text)
+                }
+                isRecording = false
+            }
+        }
+
+        override fun onError(error: String) {
+            runOnUiThread {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "实时识别错误: $error",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                ).show()
+                isRecording = false
+            }
+        }
+
+        override fun onStartRecord() {
+            runOnUiThread {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "开始录音识别",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                ).show()
+            }
+        }
+
+        override fun onStopRecord() {
+            // Recording stopped
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,38 +194,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         builder.show()
     }
 
-    private fun requestRecordPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                REQUEST_RECORD_PERMISSION
-            )
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_RECORD_PERMISSION) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                // 权限已授予，初始化语音识别
-                initSpeechRecognizer()
-            } else {
-                com.google.android.material.snackbar.Snackbar.make(
-                    binding.root,
-                    R.string.permission_denied,
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
-
     private fun initSpeechRecognizer() {
         try {
             if (SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -201,13 +215,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             SpeechRecognizer.ERROR_NETWORK -> "网络错误"
                             SpeechRecognizer.ERROR_NO_MATCH -> "未识别到语音"
                             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "录音超时"
-                            else -> "error:$error"
+                            else -> "错误:$error"
                         }
                         com.google.android.material.snackbar.Snackbar.make(
                             binding.root,
-                            "语音识别错误：$errorMsg，请点击右侧\"输入\"手动输入",
-                            com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                            "语音识别错误：$errorMsg，将自动切换到火山实时识别",
+                            com.google.android.material.snackbar.Snackbar.LENGTH_LONG
                         ).show()
+                        // Fallback to Volcengine SAUC
+                        useSystemRecognizer = false
+                        initVolcSaucClient()
                         isRecording = false
                     }
                     override fun onResults(results: Bundle?) {
@@ -221,74 +238,55 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
-                useVolc = false
+                useSystemRecognizer = true
             } else {
-                // Fallback to Volcengine cloud ASR
-                initVolcSpeechRecognizer()
+                // System not available, use Volcengine SAUC
+                useSystemRecognizer = false
+                initVolcSaucClient()
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "系统语音识别不可用，使用火山SAUC实时识别",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                ).show()
             }
         } catch (e: Exception) {
             android.util.Log.e("AIEnglish", "initSpeechRecognizer failed", e)
-            // Fallback to Volcengine
-            initVolcSpeechRecognizer()
+            useSystemRecognizer = false
+            initVolcSaucClient()
+            com.google.android.material.snackbar.Snackbar.make(
+                binding.root,
+                "语音识别初始化失败: ${e.message}，火山SAUC实时识别已就绪",
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            ).show()
         }
     }
 
-    private fun initVolcSpeechRecognizer() {
-        com.google.android.material.snackbar.Snackbar.make(
-            binding.root,
-            "正在初始化火山语音识别...",
-            com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-        ).show()
-
-        volcSpeechRecognizer = VolcSpeechRecognizer(this, object : VolcSpeechRecognizer.RecognitionCallback {
-            override fun onResult(text: String) {
-                if (!text.isNullOrEmpty()) {
-                    onRecognitionComplete(text)
-                }
-                isRecording = false
-            }
-
-            override fun onError(error: String) {
-                com.google.android.material.snackbar.Snackbar.make(
-                    binding.root,
-                    "火山语音识别错误: $error，请使用手动输入",
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                ).show()
-                useVolc = false
-            }
-
-            override fun onReady() {
-                com.google.android.material.snackbar.Snackbar.make(
-                    binding.root,
-                    "火山语音识别就绪",
-                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
-                ).show()
-                useVolc = true
-            }
-        })
-        volcSpeechRecognizer?.initialize()
+    private fun initVolcSaucClient() {
+        if (volcSaucClient == null) {
+            volcSaucClient = VolcSaucClient(
+                appId = ApiConfig.VOLC_ASR_APP_ID,
+                token = ApiConfig.VOLC_ASR_ACCESS_TOKEN,
+                listener = saucListener
+            )
+        }
     }
 
     private fun startRecording() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            requestRecordPermission()
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                REQUEST_RECORD_PERMISSION
+            )
             return
         }
 
         isRecording = true
 
         when {
-            useVolc && volcSpeechRecognizer != null -> {
-                volcSpeechRecognizer?.startRecognition()
-                com.google.android.material.snackbar.Snackbar.make(
-                    binding.root,
-                    R.string.recording_start,
-                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
-                ).show()
-            }
-            speechRecognizer != null -> {
+            useSystemRecognizer && speechRecognizer != null -> {
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLanguage)
@@ -301,23 +299,88 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 ).show()
             }
             else -> {
+                // Use Volcengine SAUC real-time ASR with WebSocket
+                initVolcSaucClient()
+                volcSaucClient?.startRecord()
+                startAudioRecording()
                 com.google.android.material.snackbar.Snackbar.make(
                     binding.root,
-                    "语音识别不可用，请点击右侧\"输入\"按钮手动输入",
-                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                    "火山SAUC实时识别中...",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
                 ).show()
-                isRecording = false
             }
         }
     }
 
-    private fun stopRecording() {
-        if (useVolc && volcSpeechRecognizer != null) {
-            volcSpeechRecognizer?.stopRecognition()
-        } else {
-            speechRecognizer?.stopListening()
+    private fun startAudioRecording() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return
         }
+
+        val minBufferSize = AudioRecord.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+        val readBufferSize = maxOf(2048, minBufferSize)
+
+        audioRecord = AudioRecord(
+            MediaRecorder.AudioSource.MIC,
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            readBufferSize * 2
+        )
+
+        if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+            runOnUiThread {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    "录音初始化失败，请检查权限",
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
+
+        audioRecord?.startRecording()
+        isRecording = true
+
+        // Start audio reading thread
+        audioThread = Thread {
+            val buffer = ByteArray(readBufferSize)
+            while (isRecording && audioRecord != null) {
+                val bytesRead = audioRecord?.read(buffer, 0, buffer.size) ?: 0
+                if (bytesRead > 0) {
+                    volcSaucClient?.addAudioData(buffer.copyOfRange(0, bytesRead))
+                }
+            }
+            // Stop
+            try {
+                audioRecord?.stop()
+                audioRecord?.release()
+            } catch (e: Exception) {
+                // Ignore
+            }
+            audioRecord = null
+        }
+        audioThread?.start()
+    }
+
+    private fun stopRecording() {
         isRecording = false
+        when {
+            useSystemRecognizer -> {
+                speechRecognizer?.stopListening()
+            }
+            else -> {
+                audioThread?.interrupt()
+                audioRecord?.stop()
+                audioRecord?.release()
+                audioRecord = null
+                volcSaucClient?.stopRecord()
+            }
+        }
     }
 
     private fun onRecognitionComplete(text: String) {
@@ -423,10 +486,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .show()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_RECORD_PERMISSION) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                // 权限已授予，初始化语音识别
+                initSpeechRecognizer()
+            } else {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root,
+                    R.string.permission_denied,
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         speechRecognizer?.destroy()
-        volcSpeechRecognizer = null
         textToSpeech?.shutdown()
+        volcSaucClient?.release()
+        if (isRecording) {
+            isRecording = false
+            audioRecord?.stop()
+            audioRecord?.release()
+            audioThread?.interrupt()
+        }
     }
 }

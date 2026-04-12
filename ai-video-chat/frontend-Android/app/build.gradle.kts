@@ -51,4 +51,6 @@ dependencies {
 
     // Gson for JSON parsing
     implementation("com.google.code.gson:gson:2.10.1")
+
+    // Volcengine SAUC 流式语音识别通过WebSocket实现，不需要额外SDK依赖
 }

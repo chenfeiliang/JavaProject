@@ -13,7 +13,9 @@
       "Bash(npx vite:*)",
       "Bash(taskkill *)",
       "Bash(netstat *)",
-      "Bash(npm *)"
+      "Bash(npm *)",
+      "WebSearch",
+      "WebFetch(domain:www.volcengine.com)"
     ]
   }
 }
